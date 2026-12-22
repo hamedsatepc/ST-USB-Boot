@@ -29,7 +29,7 @@ public class MainActivity extends Activity {
     private final BroadcastReceiver receiver=new BroadcastReceiver() {
         public void onReceive(Context c, Intent i) {
             if(PERMISSION.equals(i.getAction())) {
-                if(i.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED,false)) confirm();
+                if(selected!=null && usb.hasPermission(selected)) confirm();
                 else status.setText("USB permission denied");
             } else if(UsbManager.ACTION_USB_DEVICE_DETACHED.equals(i.getAction()) && !busy) {
                 selected=null; deviceLabel.setText("USB disconnected"); refresh();
