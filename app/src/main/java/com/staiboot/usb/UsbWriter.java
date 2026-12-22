@@ -38,13 +38,23 @@ final class UsbWriter implements Closeable {
         if (!conn.claimInterface(iface, false)) { conn.close(); throw new IOException("USB is busy. Eject it in Android and reconnect."); }
     }
     private static ByteBuffer le(int n) { return ByteBuffer.allocate(n).order(ByteOrder.LITTLE_ENDIAN); }
+    // USB bulk transfers are allowed to complete in more than one packet-sized call.
+    // Loop until the entire BOT payload is transferred; never treat a short transfer as success.
     private void send(byte[] b) throws IOException {
-        int n=conn.bulkTransfer(out,b,b.length,TIMEOUT);
-        if(n!=b.length) throw new IOException("USB write failed");
+        int offset = 0;
+        while (offset < b.length) {
+            int n = conn.bulkTransfer(out, b, offset, b.length - offset, TIMEOUT);
+            if (n <= 0) throw new IOException("USB write timed out or device disconnected");
+            offset += n;
+        }
     }
     private void receive(byte[] b) throws IOException {
-        int n=conn.bulkTransfer(in,b,b.length,TIMEOUT);
-        if(n!=b.length) throw new IOException("USB read failed");
+        int offset = 0;
+        while (offset < b.length) {
+            int n = conn.bulkTransfer(in, b, offset, b.length - offset, TIMEOUT);
+            if (n <= 0) throw new IOException("USB read timed out or device disconnected");
+            offset += n;
+        }
     }
     private byte[] command(byte[] cdb, byte[] data, boolean read) throws IOException {
         int id=++tag, length=data==null?0:data.length;
@@ -73,7 +83,9 @@ final class UsbWriter implements Closeable {
     }
     void write(ContentResolver resolver, Uri image, long size, Progress progress) throws Exception {
         long capacity=capacity();
-        if(size<=0 || size>capacity) throw new IOException("Image size is invalid or exceeds USB capacity");
+        if (size <= 0) throw new IOException("Image size is empty or unknown");
+        if (size > capacity) throw new IOException("Image is larger than the selected USB drive");
+        if ((capacity / SECTOR) == 0) throw new IOException("USB drive reported an invalid capacity");
         MessageDigest expected=MessageDigest.getInstance("SHA-256");
         long offset=0, lba=0;
         try(InputStream input=resolver.openInputStream(image)) {
@@ -82,7 +94,12 @@ final class UsbWriter implements Closeable {
                 int n=(int)Math.min(CHUNK,size-offset);
                 byte[] buf=new byte[((n+SECTOR-1)/SECTOR)*SECTOR];
                 int pos=0;
-                while(pos<n) { int got=input.read(buf,pos,n-pos); if(got<0) throw new EOFException("Image ended early"); pos+=got; }
+                while (pos < n) {
+                    int got = input.read(buf, pos, n - pos);
+                    if (got < 0) throw new EOFException("Image ended before the reported file size");
+                    if (got == 0) continue;
+                    pos += got;
+                }
                 expected.update(buf,0,n);
                 rw(true,lba,buf.length/SECTOR,buf);
                 lba+=buf.length/SECTOR; offset+=n;
