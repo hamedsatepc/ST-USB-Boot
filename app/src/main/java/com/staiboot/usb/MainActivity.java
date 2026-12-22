@@ -34,7 +34,7 @@ public class MainActivity extends Activity {
             String action = intent.getAction();
             if (PERMISSION.equals(action)) {
                 if (selected != null && usb.hasPermission(selected)) {
-                    confirm();
+                    confirmDestructiveWrite();
                 } else {
                     setStatus("USB permission was not granted.");
                 }
