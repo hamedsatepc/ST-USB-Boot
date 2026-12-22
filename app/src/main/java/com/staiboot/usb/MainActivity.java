@@ -146,7 +146,7 @@ public class MainActivity extends Activity {
                 bottom = insets.getSystemWindowInsetBottom();
             }
             root.setPadding(dp(20), top + dp(18), dp(20), bottom + dp(18));
-            return view.onApplyWindowInsets(insets);
+            return insets;
         });
 
         TextView brand = label("ST  /  USB BOOT", 28, 0xff38e6b0);
