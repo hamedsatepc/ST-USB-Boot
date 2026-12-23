@@ -38,14 +38,14 @@ base64 -w0 ~/ST-USB-Boot-Release/st-usb-boot.jks
 - `USB_KEY_ALIAS`: مقدار `stusbboot`
 - `USB_KEY_PASSWORD`: رمز کلید
 
-بعد از افزودن Secrets، در تب Actions گزینه Build Android APK را با Run workflow اجرا کنید. در صورت موفقیت، Artifact با نام `ST-USB-Boot-signed` شامل APK امضاشده خواهد بود.
+بعد از افزودن هر چهار Secret، در تب Actions گزینه Build Android APK را با Run workflow اجرا کنید. در صورت موفقیت، Artifact با نام `ST-USB-Boot-signed` شامل فایل `ST-USB-Boot-1.0.1.apk` خواهد بود. اگر فقط Artifact نسخه unsigned ساخته شد، یعنی Secretها هنوز تنظیم نشده یا کلید امضا شکست خورده است.
 
 ## 4) کنترل امضا
 
 پس از دانلود APK امضاشده:
 
 ```bash
-apksigner verify --verbose --print-certs ST-USB-Boot.apk
+apksigner verify --verbose --print-certs ST-USB-Boot-1.0.1.apk
 ```
 
 اثر انگشت گواهی را در جای امن نگه دارید و با هر نسخه بعدی مقایسه کنید. برای به‌روزرسانی همین برنامه باید همان keystore و alias استفاده شود.
