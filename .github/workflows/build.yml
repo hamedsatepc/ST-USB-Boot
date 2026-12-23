@@ -55,20 +55,30 @@ jobs:
         with:
           name: ST-USB-Boot-release-unsigned
           path: app/build/outputs/apk/release/*.apk
-      - name: Sign release if secrets are configured
+      - name: Sign and verify release APK
         if: env.KEYSTORE_BASE64 != ''
+        shell: bash
         run: |
-          set -eu
-          test -n "$KEYSTORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD"
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/usb.jks"
-          SDKTOOLS=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -1)
-          "$SDKTOOLS/zipalign" -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          set -euo pipefail
+          umask 077
+          test -n "$KEYSTORE_PASSWORD" || { echo "Missing USB_KEYSTORE_PASSWORD secret"; exit 1; }
+          test -n "$KEY_ALIAS" || { echo "Missing USB_KEY_ALIAS secret"; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "Missing USB_KEY_PASSWORD secret"; exit 1; }
+          KEYSTORE="$RUNNER_TEMP/st-usb-boot-release.p12"
+          ALIGNED="$RUNNER_TEMP/ST-USB-Boot-aligned.apk"
+          trap 'rm -f "$KEYSTORE" "$ALIGNED"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          keytool -list -keystore "$KEYSTORE" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          SDKTOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$SDKTOOLS/zipalign" -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk "$ALIGNED"
           mkdir -p signed
-          "$SDKTOOLS/apksigner" sign --ks "$RUNNER_TEMP/usb.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out signed/ST-USB-Boot.apk "$RUNNER_TEMP/aligned.apk"
-          "$SDKTOOLS/apksigner" verify --verbose signed/ST-USB-Boot.apk
-          rm -f "$RUNNER_TEMP/usb.jks"
+          "$SDKTOOLS/apksigner" sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out signed/ST-USB-Boot-1.0.1.apk "$ALIGNED"
+          "$SDKTOOLS/zipalign" -c -v 4 signed/ST-USB-Boot-1.0.1.apk
+          "$SDKTOOLS/apksigner" verify --verbose --print-certs signed/ST-USB-Boot-1.0.1.apk
+          "$SDKTOOLS/aapt" dump badging signed/ST-USB-Boot-1.0.1.apk
       - uses: actions/upload-artifact@v4
         if: env.KEYSTORE_BASE64 != ''
         with:
           name: ST-USB-Boot-signed
-          path: signed/ST-USB-Boot.apk
+          path: signed/ST-USB-Boot-1.0.1.apk
