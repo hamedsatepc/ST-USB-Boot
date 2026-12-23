@@ -53,3 +53,8 @@ apksigner verify --verbose --print-certs ST-USB-Boot-1.0.1.apk
 ## هشدار
 
 از keystore یک نسخه پشتیبان رمزگذاری‌شده روی یک حافظه جداگانه نگه دارید. اگر کلید گم شود یا رمزها فراموش شوند، انتشار به‌روزرسانی با همان شناسه بسته و امضای قبلی ممکن است غیرممکن شود.
+
+
+## Release 1.0.1
+
+After the signing workflow completes successfully, download the `ST-USB-Boot-signed` artifact. Do not distribute the unsigned APK or the debug APK as the production release.
